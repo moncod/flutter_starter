@@ -1,0 +1,61 @@
+import '../../../../core/errors/app_error.dart';
+import '../../../../core/network/api_client.dart';
+import '../models/api_response.dart';
+import '../models/login_request_model.dart';
+import '../models/login_response_model.dart';
+import '../models/user_model.dart';
+
+abstract interface class AuthRemoteDataSource {
+  Future<LoginResponseModel> login(LoginRequestModel request);
+  Future<UserModel> currentUser();
+  Future<void> logout();
+}
+
+class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
+  AuthRemoteDataSourceImpl(this._apiClient);
+
+  final ApiClient _apiClient;
+
+  @override
+  Future<LoginResponseModel> login(LoginRequestModel request) async {
+    final response = await _apiClient.dio.post<Map<String, dynamic>>(
+      '/auth/login',
+      data: request.toJson(),
+    );
+    final body = Map<String, dynamic>.from(response.data!);
+    final apiResponse = ApiResponse<LoginResponseModel>.fromJson(
+      body,
+      (data) =>
+          LoginResponseModel.fromJson(Map<String, dynamic>.from(data as Map)),
+    );
+    if (!apiResponse.success || apiResponse.data == null) {
+      throw AppError(
+        AppErrorType.api,
+        apiResponse.message,
+        fieldErrors: apiResponse.errors,
+      );
+    }
+    return apiResponse.data!;
+  }
+
+  @override
+  Future<UserModel> currentUser() async {
+    final response = await _apiClient.dio.get<Map<String, dynamic>>('/auth/me');
+    final body = Map<String, dynamic>.from(response.data!);
+    final apiResponse = ApiResponse<UserModel>.fromJson(
+      body,
+      (data) => UserModel.fromJson(Map<String, dynamic>.from(data as Map)),
+    );
+    if (!apiResponse.success || apiResponse.data == null) {
+      throw AppError(
+        AppErrorType.api,
+        apiResponse.message,
+        fieldErrors: apiResponse.errors,
+      );
+    }
+    return apiResponse.data!;
+  }
+
+  @override
+  Future<void> logout() => _apiClient.dio.post<void>('/auth/logout');
+}

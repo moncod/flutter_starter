@@ -1,0 +1,110 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_starter/core/errors/app_error.dart';
+import 'package:flutter_starter/features/auth/domain/entities/auth_session.dart';
+import 'package:flutter_starter/features/auth/domain/entities/user.dart';
+import 'package:flutter_starter/features/auth/domain/repositories/auth_repository.dart';
+import 'package:flutter_starter/features/auth/presentation/controllers/auth_controller.dart';
+
+void main() {
+  const user = User(id: 1, name: 'John Doe', email: 'john@example.com');
+
+  test('login stores the authenticated user in presentation state', () async {
+    final controller = AuthController(authRepository: _FakeAuthRepository());
+
+    final result = await controller.login(
+      email: 'john@example.com',
+      password: 'password',
+    );
+
+    expect(result, isTrue);
+    expect(controller.isAuthenticated.value, isTrue);
+    expect(controller.currentUser.value?.email, user.email);
+  });
+
+  test('Laravel validation errors are available by field', () async {
+    final controller = AuthController(
+      authRepository: _FakeAuthRepository(
+        loginError: const AppError(
+          AppErrorType.validation,
+          'The given data was invalid.',
+          statusCode: 422,
+          fieldErrors: {
+            'email': ['The email field is required.'],
+          },
+        ),
+      ),
+    );
+
+    final result = await controller.login(email: '', password: 'password');
+
+    expect(result, isFalse);
+    expect(controller.errorMessage.value, 'The given data was invalid.');
+    expect(
+      controller.validationErrors['email'],
+      'The email field is required.',
+    );
+  });
+
+  test(
+    'restore session verifies the stored token through current user',
+    () async {
+      final controller = AuthController(
+        authRepository: _FakeAuthRepository(hasToken: true),
+      );
+
+      await controller.restoreSession();
+
+      expect(controller.isAuthenticated.value, isTrue);
+      expect(controller.currentUser.value?.name, user.name);
+    },
+  );
+
+  test(
+    'logout clears local authentication state even if the server fails',
+    () async {
+      final controller = AuthController(
+        authRepository: _FakeAuthRepository(logoutError: StateError('offline')),
+      );
+      await controller.login(email: 'john@example.com', password: 'password');
+
+      await controller.logout();
+
+      expect(controller.isAuthenticated.value, isFalse);
+      expect(controller.currentUser.value, isNull);
+    },
+  );
+}
+
+class _FakeAuthRepository implements AuthRepository {
+  _FakeAuthRepository({
+    this.hasToken = false,
+    this.loginError,
+    this.logoutError,
+  });
+
+  final bool hasToken;
+  final Object? loginError;
+  final Object? logoutError;
+
+  static const _user = User(id: 1, name: 'John Doe', email: 'john@example.com');
+
+  @override
+  Future<User> fetchCurrentUser() async => _user;
+
+  @override
+  Future<bool> hasStoredToken() async => hasToken;
+
+  @override
+  Future<AuthSession> login({
+    required String email,
+    required String password,
+  }) async {
+    if (loginError != null) throw loginError!;
+    return const AuthSession(accessToken: 'token', user: _user);
+  }
+
+  @override
+  Future<void> logout() async {
+    if (logoutError != null) throw logoutError!;
+  }
+}

@@ -1,0 +1,108 @@
+import 'package:flutter/foundation.dart';
+import 'package:mobx/mobx.dart';
+
+import '../../../../core/errors/app_error.dart';
+import '../../domain/entities/user.dart';
+import '../../domain/repositories/auth_repository.dart';
+
+class AuthController extends ChangeNotifier {
+  AuthController({required AuthRepository authRepository})
+    : _authRepository = authRepository;
+
+  final AuthRepository _authRepository;
+  final Observable<bool> isAuthenticated = Observable(false);
+  final Observable<bool> isLoading = Observable(false);
+  final Observable<User?> currentUser = Observable(null);
+  final Observable<String?> errorMessage = Observable(null);
+  final ObservableMap<String, String> validationErrors = ObservableMap();
+
+  Future<void> restoreSession() async {
+    if (!await _authRepository.hasStoredToken()) return;
+    final user = await _runRequest(
+      _authRepository.fetchCurrentUser,
+      signedInOnSuccess: true,
+    );
+    if (user != null) {
+      runInAction(() => currentUser.value = user);
+      notifyListeners();
+    }
+  }
+
+  Future<bool> login({required String email, required String password}) async {
+    if (isLoading.value) return false;
+    final session = await _runRequest(
+      () => _authRepository.login(email: email, password: password),
+      signedInOnSuccess: true,
+    );
+    if (session == null) return false;
+    runInAction(() => currentUser.value = session.user);
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> logout() async {
+    if (isLoading.value) return;
+    runInAction(() {
+      isLoading.value = true;
+      errorMessage.value = null;
+    });
+    try {
+      await _authRepository.logout();
+    } catch (error, stackTrace) {
+      debugPrint('Logout failed: $error\n$stackTrace');
+    } finally {
+      runInAction(() {
+        _clearAuthenticationState();
+        isLoading.value = false;
+      });
+      notifyListeners();
+    }
+  }
+
+  Future<T?> _runRequest<T>(
+    Future<T> Function() request, {
+    required bool signedInOnSuccess,
+  }) async {
+    runInAction(() {
+      isLoading.value = true;
+      errorMessage.value = null;
+      validationErrors.clear();
+    });
+    try {
+      final result = await request();
+      runInAction(() => isAuthenticated.value = signedInOnSuccess);
+      return result;
+    } catch (error, stackTrace) {
+      _handleFailure(error, stackTrace);
+      return null;
+    } finally {
+      runInAction(() => isLoading.value = false);
+      notifyListeners();
+    }
+  }
+
+  void _handleFailure(Object error, StackTrace stackTrace) {
+    debugPrint('Authentication request failed: $error\n$stackTrace');
+    final appError = error is AppError
+        ? error
+        : const AppError(AppErrorType.unknown, 'Something went wrong.');
+    runInAction(() {
+      errorMessage.value = appError.message;
+      validationErrors
+        ..clear()
+        ..addAll(
+          appError.fieldErrors.map(
+            (field, messages) => MapEntry(field, messages.join('\n')),
+          ),
+        );
+      if (appError.type == AppErrorType.authentication) {
+        _clearAuthenticationState();
+      }
+    });
+  }
+
+  void _clearAuthenticationState() {
+    isAuthenticated.value = false;
+    currentUser.value = null;
+  }
+}
