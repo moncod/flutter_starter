@@ -16,28 +16,20 @@ abstract final class AppRouter {
     routes: [
       GoRoute(path: '/', builder: (_, _) => const SplashScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
-      GoRoute(
-        path: '/forgot-password',
-        builder: (_, _) => const ForgotPasswordScreen(),
-      ),
+      GoRoute(path: '/forgot-password', builder: (_, _) => const ForgotPasswordScreen()),
       GoRoute(path: '/dashboard', builder: (_, _) => const DashboardScreen()),
       GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen()),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
-      GoRoute(
-        path: '/notifications',
-        builder: (_, _) => const NotificationsScreen(),
-      ),
+      GoRoute(path: '/notifications', builder: (_, _) => const NotificationsScreen()),
     ],
     redirect: (_, state) {
       final location = state.matchedLocation;
       const publicRoutes = {'/', '/login', '/forgot-password'};
       if (location == '/') return null;
-      if (!authController.isAuthenticated.value &&
-          !publicRoutes.contains(location)) {
+      if (!authController.isAuthenticated.value && !publicRoutes.contains(location)) {
         return '/login';
       }
-      if (authController.isAuthenticated.value &&
-          (location == '/login' || location == '/forgot-password')) {
+      if (authController.isAuthenticated.value && (location == '/login' || location == '/forgot-password')) {
         return '/dashboard';
       }
       return null;
