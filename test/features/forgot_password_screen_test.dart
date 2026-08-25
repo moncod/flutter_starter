@@ -9,11 +9,12 @@ import 'package:provider/provider.dart';
 
 void main() {
   late _FakeAuthRepository repository;
+  late AuthController controller;
 
   setUp(() => repository = _FakeAuthRepository());
 
   Widget subject() {
-    final controller = AuthController(authRepository: repository);
+    controller = AuthController(authRepository: repository);
     return ChangeNotifierProvider<AuthController>.value(
       value: controller,
       child: const MaterialApp(home: ForgotPasswordScreen()),
@@ -49,10 +50,35 @@ void main() {
     await tester.enterText(find.byType(TextFormField), ' john@example.com ');
 
     await tester.tap(find.text('Send Reset Link'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump();
 
     expect(repository.email, 'john@example.com');
     expect(find.textContaining('account exists'), findsOneWidget);
+    expect(find.text('Resend link in 01:00'), findsOneWidget);
+    controller.dispose();
+  });
+
+  testWidgets('cooldown disables calls and later enables resend', (
+    tester,
+  ) async {
+    await tester.pumpWidget(subject());
+    await tester.enterText(find.byType(TextFormField), 'john@example.com');
+    await tester.tap(find.text('Send Reset Link'));
+    await tester.pump();
+    await tester.pump();
+
+    await tester.tap(find.text('Resend link in 01:00'));
+    await tester.pump();
+    expect(repository.calls, 1);
+
+    await tester.pump(const Duration(seconds: 60));
+    expect(find.text('Resend link'), findsOneWidget);
+    await tester.tap(find.text('Resend link'));
+    await tester.pump();
+    await tester.pump();
+    expect(repository.calls, 2);
+    controller.dispose();
   });
 }
 

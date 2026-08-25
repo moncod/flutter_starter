@@ -48,6 +48,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     );
   }
 
+  String _formatCooldown(int seconds) {
+    final minutes = seconds ~/ 60;
+    final remainingSeconds = seconds % 60;
+    return '${minutes.toString().padLeft(2, '0')}:'
+        '${remainingSeconds.toString().padLeft(2, '0')}';
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(),
@@ -101,8 +108,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                           const SizedBox(height: 12),
                         ],
                         AppButton(
-                          label: 'Send Reset Link',
-                          onPressed: _submit,
+                          label: controller.resendCooldownSeconds.value > 0
+                              ? 'Resend link in ${_formatCooldown(controller.resendCooldownSeconds.value)}'
+                              : controller.forgotPasswordSuccess.value != null
+                              ? 'Resend link'
+                              : 'Send Reset Link',
+                          onPressed: controller.canResend ? _submit : null,
                           isLoading: controller.isLoading.value,
                         ),
                       ],

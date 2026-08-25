@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:mobx/mobx.dart';
 
@@ -8,17 +10,25 @@ import '../../data/services/social_sign_in_service.dart';
 import '../../domain/entities/auth_session.dart';
 
 class AuthController extends ChangeNotifier {
-  AuthController({required AuthRepository authRepository})
-    : _authRepository = authRepository;
+  AuthController({
+    required AuthRepository authRepository,
+    Duration forgotPasswordCooldown = const Duration(seconds: 60),
+  }) : _authRepository = authRepository,
+       _forgotPasswordCooldown = forgotPasswordCooldown;
 
   final AuthRepository _authRepository;
+  final Duration _forgotPasswordCooldown;
+  Timer? _forgotPasswordTimer;
   final Observable<bool> isAuthenticated = Observable(false);
   final Observable<bool> isLoading = Observable(false);
   final Observable<User?> currentUser = Observable(null);
   final Observable<String?> errorMessage = Observable(null);
   final Observable<String?> forgotPasswordSuccess = Observable(null);
   final Observable<String?> resetPasswordSuccess = Observable(null);
+  final Observable<int> resendCooldownSeconds = Observable(0);
   final ObservableMap<String, String> validationErrors = ObservableMap();
+
+  bool get canResend => resendCooldownSeconds.value == 0;
 
   Future<void> restoreSession() async {
     if (!await _authRepository.hasStoredToken()) return;
@@ -45,7 +55,7 @@ class AuthController extends ChangeNotifier {
   }
 
   Future<bool> forgotPassword({required String email}) async {
-    if (isLoading.value) return false;
+    if (isLoading.value || !canResend) return false;
     runInAction(() {
       isLoading.value = true;
       errorMessage.value = null;
@@ -55,9 +65,15 @@ class AuthController extends ChangeNotifier {
     try {
       final message = await _authRepository.forgotPassword(email: email);
       runInAction(() => forgotPasswordSuccess.value = message);
+      _startForgotPasswordCooldown(_forgotPasswordCooldown.inSeconds);
       return true;
     } catch (error, stackTrace) {
       _handleFailure(error, stackTrace);
+      if (error is AppError &&
+          error.type == AppErrorType.rateLimited &&
+          error.retryAfterSeconds != null) {
+        _startForgotPasswordCooldown(error.retryAfterSeconds!);
+      }
       return false;
     } finally {
       runInAction(() => isLoading.value = false);
@@ -170,6 +186,28 @@ class AuthController extends ChangeNotifier {
         _clearAuthenticationState();
       }
     });
+  }
+
+  void _startForgotPasswordCooldown(int seconds) {
+    _forgotPasswordTimer?.cancel();
+    runInAction(() => resendCooldownSeconds.value = seconds > 0 ? seconds : 0);
+    if (seconds <= 0) return;
+    _forgotPasswordTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (resendCooldownSeconds.value <= 1) {
+        timer.cancel();
+        _forgotPasswordTimer = null;
+        runInAction(() => resendCooldownSeconds.value = 0);
+        return;
+      }
+      runInAction(() => resendCooldownSeconds.value--);
+    });
+  }
+
+  @override
+  void dispose() {
+    _forgotPasswordTimer?.cancel();
+    _forgotPasswordTimer = null;
+    super.dispose();
   }
 
   void _clearAuthenticationState() {

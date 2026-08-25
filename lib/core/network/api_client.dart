@@ -90,8 +90,16 @@ class ApiClient {
       type,
       message,
       statusCode: statusCode,
+      retryAfterSeconds: statusCode == 429 ? _retryAfterSeconds(error) : null,
       fieldErrors: _fieldErrors(body['errors']),
     );
+  }
+
+  int? _retryAfterSeconds(DioException error) {
+    final value = error.response?.headers.value('retry-after');
+    if (value == null) return null;
+    final seconds = int.tryParse(value.trim());
+    return seconds != null && seconds > 0 ? seconds : null;
   }
 
   Map<String, List<String>> _fieldErrors(Object? value) {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_starter/core/errors/app_error.dart';
 import 'package:flutter_starter/features/auth/domain/entities/auth_session.dart';
@@ -70,6 +72,9 @@ void main() {
       expect(repository.forgotPasswordCalls, 1);
       expect(controller.isLoading.value, isFalse);
       expect(controller.forgotPasswordSuccess.value, contains('reset link'));
+      expect(controller.resendCooldownSeconds.value, 60);
+      expect(controller.canResend, isFalse);
+      controller.dispose();
     },
   );
 
@@ -92,6 +97,82 @@ void main() {
     expect(result, isFalse);
     expect(controller.isLoading.value, isFalse);
     expect(controller.validationErrors['email'], 'The email field is invalid.');
+  });
+
+  testWidgets('forgot password cooldown reaches zero and enables resend', (
+    tester,
+  ) async {
+    final controller = AuthController(
+      authRepository: _FakeAuthRepository(),
+      forgotPasswordCooldown: const Duration(seconds: 2),
+    );
+
+    await controller.forgotPassword(email: 'john@example.com');
+    expect(controller.resendCooldownSeconds.value, 2);
+    expect(controller.canResend, isFalse);
+
+    await tester.pump(const Duration(seconds: 1));
+    expect(controller.resendCooldownSeconds.value, 1);
+    await tester.pump(const Duration(seconds: 1));
+    expect(controller.resendCooldownSeconds.value, 0);
+    expect(controller.canResend, isTrue);
+    controller.dispose();
+  });
+
+  test(
+    'server retry duration starts cooldown while safe message remains',
+    () async {
+      final controller = AuthController(
+        authRepository: _FakeAuthRepository(
+          forgotPasswordError: const AppError(
+            AppErrorType.rateLimited,
+            'Too many password reset requests. Please try again later.',
+            statusCode: 429,
+            retryAfterSeconds: 720,
+          ),
+        ),
+      );
+
+      expect(
+        await controller.forgotPassword(email: 'john@example.com'),
+        isFalse,
+      );
+      expect(controller.errorMessage.value, contains('Too many'));
+      expect(controller.resendCooldownSeconds.value, 720);
+      controller.dispose();
+    },
+  );
+
+  test('429 without Retry-After does not invent a cooldown', () async {
+    final controller = AuthController(
+      authRepository: _FakeAuthRepository(
+        forgotPasswordError: const AppError(
+          AppErrorType.rateLimited,
+          'Please wait before trying again.',
+          statusCode: 429,
+        ),
+      ),
+    );
+
+    await controller.forgotPassword(email: 'john@example.com');
+    expect(controller.errorMessage.value, 'Please wait before trying again.');
+    expect(controller.resendCooldownSeconds.value, 0);
+    controller.dispose();
+  });
+
+  test('duplicate in-flight forgot password submissions are ignored', () async {
+    final completer = Completer<String>();
+    final repository = _FakeAuthRepository(forgotPasswordCompleter: completer);
+    final controller = AuthController(authRepository: repository);
+
+    final first = controller.forgotPassword(email: 'john@example.com');
+    final second = await controller.forgotPassword(email: 'john@example.com');
+
+    expect(second, isFalse);
+    expect(repository.forgotPasswordCalls, 1);
+    completer.complete('Reset link sent.');
+    expect(await first, isTrue);
+    controller.dispose();
   });
 
   test(
@@ -130,12 +211,14 @@ class _FakeAuthRepository implements AuthRepository {
     this.loginError,
     this.logoutError,
     this.forgotPasswordError,
+    this.forgotPasswordCompleter,
   });
 
   final bool hasToken;
   final Object? loginError;
   final Object? logoutError;
   final Object? forgotPasswordError;
+  final Completer<String>? forgotPasswordCompleter;
   int forgotPasswordCalls = 0;
 
   static const _user = User(id: 1, name: 'John Doe', email: 'john@example.com');
@@ -150,6 +233,9 @@ class _FakeAuthRepository implements AuthRepository {
   Future<String> forgotPassword({required String email}) async {
     forgotPasswordCalls++;
     if (forgotPasswordError != null) throw forgotPasswordError!;
+    if (forgotPasswordCompleter != null) {
+      return forgotPasswordCompleter!.future;
+    }
     return 'If an account exists for that email, a password reset link has been sent.';
   }
 

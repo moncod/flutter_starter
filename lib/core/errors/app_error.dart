@@ -17,12 +17,14 @@ class AppError implements Exception {
     this.type,
     this.message, {
     this.statusCode,
+    this.retryAfterSeconds,
     this.fieldErrors = const {},
   });
 
   final AppErrorType type;
   final String message;
   final int? statusCode;
+  final int? retryAfterSeconds;
   final Map<String, List<String>> fieldErrors;
 
   @override

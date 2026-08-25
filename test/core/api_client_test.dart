@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_starter/core/config/app_config.dart';
+import 'package:flutter_starter/core/errors/app_error.dart';
 import 'package:flutter_starter/core/network/api_client.dart';
 import 'package:flutter_starter/core/storage/secure_storage.dart';
 
@@ -70,6 +71,9 @@ void main() {
         response: Response(
           requestOptions: options,
           statusCode: 429,
+          headers: Headers.fromMap({
+            'retry-after': ['720'],
+          }),
           data: {'message': 'Too many requests.', 'errors': {}},
         ),
         type: DioExceptionType.badResponse,
@@ -78,6 +82,34 @@ void main() {
 
     expect(mapped.type.name, 'rateLimited');
     expect(mapped.message, 'Too many requests.');
+    expect(mapped.retryAfterSeconds, 720);
+  });
+
+  test('does not invent retry metadata when Retry-After is absent', () {
+    final client = ApiClient(
+      config: const AppConfig(
+        environment: AppEnvironment.development,
+        appName: 'Flutter Starter',
+        apiBaseUrl: 'https://api.example.test',
+      ),
+      secureStorage: SecureStorage(),
+    );
+    final options = RequestOptions(path: '/auth/forgot-password');
+
+    final mapped = client.mapError(
+      DioException(
+        requestOptions: options,
+        response: Response(
+          requestOptions: options,
+          statusCode: 429,
+          data: {'message': 'Please wait before trying again.', 'errors': {}},
+        ),
+        type: DioExceptionType.badResponse,
+      ),
+    );
+
+    expect(mapped.type, AppErrorType.rateLimited);
+    expect(mapped.retryAfterSeconds, isNull);
   });
 
   test('maps connection failures without exposing Dio details', () {
