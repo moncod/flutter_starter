@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../../../shared/widgets/app_card.dart';
 import '../../../../shared/widgets/app_scaffold.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../notifications/presentation/controllers/notification_controller.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -15,10 +16,22 @@ class DashboardScreen extends StatelessWidget {
     appBar: AppBar(
       title: const Text('Hello, User 👋'),
       actions: [
-        IconButton(
-          tooltip: 'Notifications',
-          onPressed: () => context.go('/notifications'),
-          icon: const Icon(Icons.notifications_none),
+        Observer(
+          builder: (_) {
+            final count = context
+                .read<NotificationController>()
+                .unreadCount
+                .value;
+            return Badge(
+              isLabelVisible: count > 0,
+              label: Text(count > 99 ? '99+' : '$count'),
+              child: IconButton(
+                tooltip: 'Notifications',
+                onPressed: () => context.go('/notifications'),
+                icon: const Icon(Icons.notifications_none),
+              ),
+            );
+          },
         ),
       ],
     ),

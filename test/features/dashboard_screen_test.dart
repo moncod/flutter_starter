@@ -6,13 +6,22 @@ import 'package:flutter_starter/features/auth/domain/entities/auth_session.dart'
 import 'package:flutter_starter/features/auth/domain/entities/user.dart';
 import 'package:flutter_starter/features/auth/domain/repositories/auth_repository.dart';
 import 'package:flutter_starter/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:flutter_starter/features/notifications/domain/entities/app_notification.dart';
+import 'package:flutter_starter/features/notifications/domain/entities/notification_page.dart';
+import 'package:flutter_starter/features/notifications/domain/repositories/notification_repository.dart';
+import 'package:flutter_starter/features/notifications/presentation/controllers/notification_controller.dart';
 
 void main() {
   testWidgets('dashboard presents its placeholder content', (tester) async {
     final controller = AuthController(authRepository: _TestAuthRepository());
     await tester.pumpWidget(
-      ChangeNotifierProvider.value(
-        value: controller,
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: controller),
+          ChangeNotifierProvider(
+            create: (_) => NotificationController(_NotificationRepository()),
+          ),
+        ],
         child: const MaterialApp(home: DashboardScreen()),
       ),
     );
@@ -20,6 +29,29 @@ void main() {
     expect(find.text('Dashboard'), findsOneWidget);
     expect(find.text('Item 01'), findsOneWidget);
   });
+}
+
+class _NotificationRepository implements NotificationRepository {
+  @override
+  Future<NotificationPage> getNotifications({
+    int page = 1,
+    int perPage = 20,
+  }) async =>
+      const NotificationPage(items: [], currentPage: 1, lastPage: 1, total: 0);
+  @override
+  Future<int> getUnreadCount() async => 0;
+  @override
+  Future<AppNotification> markAsRead(String id) => throw UnimplementedError();
+  @override
+  Future<void> markAllAsRead() async {}
+  @override
+  Future<void> registerDeviceToken({
+    required String token,
+    required String platform,
+    String? deviceName,
+  }) async {}
+  @override
+  Future<void> removeDeviceToken(String token) async {}
 }
 
 class _TestAuthRepository implements AuthRepository {

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "46467434620",
+    "project_id": "laravel-flutter-starter-2621a",
+    "storage_bucket": "laravel-flutter-starter-2621a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:46467434620:android:dfa84fd3068c7106b561f9",
+        "android_client_info": {
+          "package_name": "com.monrock.flutter_starter"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDCgyV0BbQrza0gvTtif7CTng_-JSAUiCo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

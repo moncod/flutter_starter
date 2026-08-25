@@ -24,7 +24,9 @@ class AppConfig {
   final AppEnvironment environment;
   final String appName;
   final String apiBaseUrl;
-  static const googleServerClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
+  static const googleServerClientId = String.fromEnvironment(
+    'GOOGLE_SERVER_CLIENT_ID',
+  );
 
   /// Laravel API version root. [apiBaseUrl] must be the server origin, without
   /// `/api/v1`, so environments can be swapped without changing API calls.

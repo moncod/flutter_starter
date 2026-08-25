@@ -91,6 +91,32 @@ Create `lib/features/<feature_name>/`. Start with `presentation/screens`, `prese
 
 `ApiClient` calls the Laravel `/api/v1` endpoints, sets JSON headers, adds a stored Sanctum Bearer token, applies timeouts, clears a token after a `401`, and converts API failures (including `422` field errors) into `AppError`. `AuthRepository` stores a successful login token through `SecureStorage`; its remote data source owns `/auth/login`, `/auth/me`, and `/auth/logout`. Feature data sources should use the shared `ApiClient`, never call Dio directly from UI code.
 
+## Notifications and Firebase Cloud Messaging
+
+The Notification Center loads paginated history and unread counts from Laravel. Its MobX controller owns loading, empty, error, pagination, and read/unread state. The dashboard badge is refreshed after authentication, app resume, foreground push receipt, and read operations; no polling is used.
+
+`NotificationService` centralizes Firebase initialization, one-time permission prompting, token refresh, foreground local display, background registration, terminated-state initial messages, and tap events. `DeviceTokenManager` registers the current token after login/session restoration and removes it before logout; cleanup failure does not prevent logout. A refreshed token is registered only while authenticated.
+
+Push routes are allowlisted. The current safe destination is `/notifications`; missing or unknown routes fall back there. If a push is tapped while logged out, the destination remains pending until login. Push payloads should contain only safe hints such as `notification_id`, `type`, and `route`; authoritative content comes from Laravel.
+
+Required packages are `firebase_core`, `firebase_messaging`, and `flutter_local_notifications`. The app catches missing Firebase configuration so Laravel-backed in-app notifications remain usable.
+
+### Android setup
+
+1. Register Android application ID `com.monrock.flutter_starter` (or update the starter ID first) in Firebase.
+2. Place the generated `google-services.json` at `android/app/google-services.json`. The Google Services Gradle plugin is applied only when this file exists, so unconfigured local builds remain possible.
+3. Android 13+ notification permission and the stable high-importance `general` channel are configured in the manifest/service.
+4. Replace the launcher icon with a suitable monochrome notification icon for production if required by the design.
+
+### iOS setup
+
+1. Register the Runner bundle ID in Firebase and place `GoogleService-Info.plist` in `ios/Runner`, adding it to the Runner target in Xcode.
+2. Enable Push Notifications and Background Modes → Remote notifications for Runner. The entitlements and background mode keys are prepared without removing the existing reset-password deep-link configuration.
+3. Create an APNs authentication key in Apple Developer and upload it under Firebase Console → Project Settings → Cloud Messaging.
+4. Use the correct `aps-environment` entitlement/provisioning profile for production signing.
+
+Real delivery requires a configured Firebase/APNs project and physical device (or supported Android emulator). Test the full path by logging in, confirming `POST /device-tokens`, creating a Laravel database notification, running the Laravel queue worker, receiving/tapping the push, and confirming the Notification Center/read badge state. Automated tests do not contact Firebase.
+
 
 ==================================================================================
 បាន។ ខាងក្រោមនេះគឺជាការពន្យល់ **Flutter Starter Architecture** នេះជាភាសាខ្មែរ ដោយផ្តោតលើថា **វាជាអ្វី, ហេតុអ្វីរៀបចំបែបនេះ និងពេលអភិវឌ្ឍ App ពិតប្រាកដ ត្រូវប្រើវាយ៉ាងដូចម្តេច**។

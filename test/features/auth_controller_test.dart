@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_starter/core/errors/app_error.dart';
+import 'package:flutter_starter/core/notifications/device_token_manager.dart';
 import 'package:flutter_starter/features/auth/domain/entities/auth_session.dart';
 import 'package:flutter_starter/features/auth/domain/entities/user.dart';
 import 'package:flutter_starter/features/auth/domain/repositories/auth_repository.dart';
@@ -176,6 +177,22 @@ void main() {
   });
 
   test(
+    'login registers and logout unregisters the current push token',
+    () async {
+      final manager = _FakeDeviceTokenManager();
+      final controller = AuthController(
+        authRepository: _FakeAuthRepository(),
+        deviceTokenManager: manager,
+      );
+
+      await controller.login(email: 'john@example.com', password: 'password');
+      expect(manager.registrations, 1);
+      await controller.logout();
+      expect(manager.removals, 1);
+    },
+  );
+
+  test(
     'restore session verifies the stored token through current user',
     () async {
       final controller = AuthController(
@@ -266,4 +283,15 @@ class _FakeAuthRepository implements AuthRepository {
   Future<void> logout() async {
     if (logoutError != null) throw logoutError!;
   }
+}
+
+class _FakeDeviceTokenManager implements DeviceTokenManager {
+  int registrations = 0;
+  int removals = 0;
+  @override
+  Future<void> registerCurrentToken() async => registrations++;
+  @override
+  Future<void> registerToken(String token) async => registrations++;
+  @override
+  Future<void> unregisterCurrentToken() async => removals++;
 }

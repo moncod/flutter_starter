@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:mobx/mobx.dart';
 
 import '../../../../core/errors/app_error.dart';
+import '../../../../core/notifications/device_token_manager.dart';
 import '../../domain/entities/user.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../../data/services/social_sign_in_service.dart';
@@ -12,11 +13,14 @@ import '../../domain/entities/auth_session.dart';
 class AuthController extends ChangeNotifier {
   AuthController({
     required AuthRepository authRepository,
+    DeviceTokenManager? deviceTokenManager,
     Duration forgotPasswordCooldown = const Duration(seconds: 60),
   }) : _authRepository = authRepository,
+       _deviceTokenManager = deviceTokenManager,
        _forgotPasswordCooldown = forgotPasswordCooldown;
 
   final AuthRepository _authRepository;
+  final DeviceTokenManager? _deviceTokenManager;
   final Duration _forgotPasswordCooldown;
   Timer? _forgotPasswordTimer;
   final Observable<bool> isAuthenticated = Observable(false);
@@ -38,6 +42,7 @@ class AuthController extends ChangeNotifier {
     );
     if (user != null) {
       runInAction(() => currentUser.value = user);
+      await _registerDeviceToken();
       notifyListeners();
     }
   }
@@ -50,6 +55,7 @@ class AuthController extends ChangeNotifier {
     );
     if (session == null) return false;
     runInAction(() => currentUser.value = session.user);
+    await _registerDeviceToken();
     notifyListeners();
     return true;
   }
@@ -122,6 +128,7 @@ class AuthController extends ChangeNotifier {
     final session = await _runRequest(request, signedInOnSuccess: true);
     if (session == null) return false;
     runInAction(() => currentUser.value = session.user);
+    await _registerDeviceToken();
     notifyListeners();
     return true;
   }
@@ -133,6 +140,7 @@ class AuthController extends ChangeNotifier {
       errorMessage.value = null;
     });
     try {
+      await _deviceTokenManager?.unregisterCurrentToken();
       await _authRepository.logout();
     } catch (error, stackTrace) {
       debugPrint('Logout failed: $error\n$stackTrace');
@@ -213,5 +221,13 @@ class AuthController extends ChangeNotifier {
   void _clearAuthenticationState() {
     isAuthenticated.value = false;
     currentUser.value = null;
+  }
+
+  Future<void> _registerDeviceToken() async {
+    try {
+      await _deviceTokenManager?.registerCurrentToken();
+    } catch (error) {
+      debugPrint('Device token registration failed: $error');
+    }
   }
 }
