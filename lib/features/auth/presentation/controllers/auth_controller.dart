@@ -16,6 +16,7 @@ class AuthController extends ChangeNotifier {
   final Observable<bool> isLoading = Observable(false);
   final Observable<User?> currentUser = Observable(null);
   final Observable<String?> errorMessage = Observable(null);
+  final Observable<String?> forgotPasswordSuccess = Observable(null);
   final ObservableMap<String, String> validationErrors = ObservableMap();
 
   Future<void> restoreSession() async {
@@ -40,6 +41,27 @@ class AuthController extends ChangeNotifier {
     runInAction(() => currentUser.value = session.user);
     notifyListeners();
     return true;
+  }
+
+  Future<bool> forgotPassword({required String email}) async {
+    if (isLoading.value) return false;
+    runInAction(() {
+      isLoading.value = true;
+      errorMessage.value = null;
+      forgotPasswordSuccess.value = null;
+      validationErrors.clear();
+    });
+    try {
+      final message = await _authRepository.forgotPassword(email: email);
+      runInAction(() => forgotPasswordSuccess.value = message);
+      return true;
+    } catch (error, stackTrace) {
+      _handleFailure(error, stackTrace);
+      return false;
+    } finally {
+      runInAction(() => isLoading.value = false);
+      notifyListeners();
+    }
   }
 
   Future<bool> loginWithGoogle() =>

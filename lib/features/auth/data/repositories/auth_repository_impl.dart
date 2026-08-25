@@ -35,6 +35,10 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<User> fetchCurrentUser() => _remoteDataSource.currentUser();
 
   @override
+  Future<String> forgotPassword({required String email}) =>
+      _remoteDataSource.forgotPassword(email);
+
+  @override
   Future<AuthSession> loginWithGoogle() async =>
       _socialLogin('google', await _socialSignInService.google());
 

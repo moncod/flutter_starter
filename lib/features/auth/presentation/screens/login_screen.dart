@@ -122,6 +122,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       //   onChanged: (value) =>
                       //       setState(() => _rememberMe = value ?? false),
                       // ),
+                      const SizedBox(height: 32),
                       Observer(
                         builder: (_) {
                           final controller = context.read<AuthController>();

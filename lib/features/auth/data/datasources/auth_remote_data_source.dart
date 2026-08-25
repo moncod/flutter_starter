@@ -7,6 +7,7 @@ import '../models/user_model.dart';
 
 abstract interface class AuthRemoteDataSource {
   Future<LoginResponseModel> login(LoginRequestModel request);
+  Future<String> forgotPassword(String email);
   Future<LoginResponseModel> socialLogin(
     String provider,
     Map<String, dynamic> credential,
@@ -40,6 +41,26 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       );
     }
     return apiResponse.data!;
+  }
+
+  @override
+  Future<String> forgotPassword(String email) async {
+    final response = await _apiClient.dio.post<Map<String, dynamic>>(
+      '/auth/forgot-password',
+      data: {'email': email},
+    );
+    final apiResponse = ApiResponse<Object?>.fromJson(
+      Map<String, dynamic>.from(response.data!),
+      (data) => data,
+    );
+    if (!apiResponse.success) {
+      throw AppError(
+        AppErrorType.api,
+        apiResponse.message,
+        fieldErrors: apiResponse.errors,
+      );
+    }
+    return apiResponse.message;
   }
 
   @override

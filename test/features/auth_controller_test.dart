@@ -59,6 +59,42 @@ void main() {
   });
 
   test(
+    'forgot password exposes its success message and loading ends',
+    () async {
+      final repository = _FakeAuthRepository();
+      final controller = AuthController(authRepository: repository);
+
+      final result = await controller.forgotPassword(email: 'john@example.com');
+
+      expect(result, isTrue);
+      expect(repository.forgotPasswordCalls, 1);
+      expect(controller.isLoading.value, isFalse);
+      expect(controller.forgotPasswordSuccess.value, contains('reset link'));
+    },
+  );
+
+  test('forgot password exposes API field errors', () async {
+    final controller = AuthController(
+      authRepository: _FakeAuthRepository(
+        forgotPasswordError: const AppError(
+          AppErrorType.validation,
+          'The given data was invalid.',
+          statusCode: 422,
+          fieldErrors: {
+            'email': ['The email field is invalid.'],
+          },
+        ),
+      ),
+    );
+
+    final result = await controller.forgotPassword(email: 'bad');
+
+    expect(result, isFalse);
+    expect(controller.isLoading.value, isFalse);
+    expect(controller.validationErrors['email'], 'The email field is invalid.');
+  });
+
+  test(
     'restore session verifies the stored token through current user',
     () async {
       final controller = AuthController(
@@ -93,11 +129,14 @@ class _FakeAuthRepository implements AuthRepository {
     this.hasToken = false,
     this.loginError,
     this.logoutError,
+    this.forgotPasswordError,
   });
 
   final bool hasToken;
   final Object? loginError;
   final Object? logoutError;
+  final Object? forgotPasswordError;
+  int forgotPasswordCalls = 0;
 
   static const _user = User(id: 1, name: 'John Doe', email: 'john@example.com');
 
@@ -106,6 +145,13 @@ class _FakeAuthRepository implements AuthRepository {
 
   @override
   Future<bool> hasStoredToken() async => hasToken;
+
+  @override
+  Future<String> forgotPassword({required String email}) async {
+    forgotPasswordCalls++;
+    if (forgotPasswordError != null) throw forgotPasswordError!;
+    return 'If an account exists for that email, a password reset link has been sent.';
+  }
 
   @override
   Future<AuthSession> login({
