@@ -4,6 +4,8 @@ import 'package:mobx/mobx.dart';
 import '../../../../core/errors/app_error.dart';
 import '../../domain/entities/user.dart';
 import '../../domain/repositories/auth_repository.dart';
+import '../../data/services/social_sign_in_service.dart';
+import '../../domain/entities/auth_session.dart';
 
 class AuthController extends ChangeNotifier {
   AuthController({required AuthRepository authRepository})
@@ -34,6 +36,20 @@ class AuthController extends ChangeNotifier {
       () => _authRepository.login(email: email, password: password),
       signedInOnSuccess: true,
     );
+    if (session == null) return false;
+    runInAction(() => currentUser.value = session.user);
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> loginWithGoogle() =>
+      _socialLogin(_authRepository.loginWithGoogle);
+
+  Future<bool> loginWithApple() => _socialLogin(_authRepository.loginWithApple);
+
+  Future<bool> _socialLogin(Future<AuthSession> Function() request) async {
+    if (isLoading.value) return false;
+    final session = await _runRequest(request, signedInOnSuccess: true);
     if (session == null) return false;
     runInAction(() => currentUser.value = session.user);
     notifyListeners();
@@ -73,6 +89,7 @@ class AuthController extends ChangeNotifier {
       runInAction(() => isAuthenticated.value = signedInOnSuccess);
       return result;
     } catch (error, stackTrace) {
+      if (error is SocialSignInCancelled) return null;
       _handleFailure(error, stackTrace);
       return null;
     } finally {

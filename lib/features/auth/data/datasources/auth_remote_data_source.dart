@@ -7,6 +7,10 @@ import '../models/user_model.dart';
 
 abstract interface class AuthRemoteDataSource {
   Future<LoginResponseModel> login(LoginRequestModel request);
+  Future<LoginResponseModel> socialLogin(
+    String provider,
+    Map<String, dynamic> credential,
+  );
   Future<UserModel> currentUser();
   Future<void> logout();
 }
@@ -25,6 +29,30 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     final body = Map<String, dynamic>.from(response.data!);
     final apiResponse = ApiResponse<LoginResponseModel>.fromJson(
       body,
+      (data) =>
+          LoginResponseModel.fromJson(Map<String, dynamic>.from(data as Map)),
+    );
+    if (!apiResponse.success || apiResponse.data == null) {
+      throw AppError(
+        AppErrorType.api,
+        apiResponse.message,
+        fieldErrors: apiResponse.errors,
+      );
+    }
+    return apiResponse.data!;
+  }
+
+  @override
+  Future<LoginResponseModel> socialLogin(
+    String provider,
+    Map<String, dynamic> credential,
+  ) async {
+    final response = await _apiClient.dio.post<Map<String, dynamic>>(
+      '/auth/$provider',
+      data: credential,
+    );
+    final apiResponse = ApiResponse<LoginResponseModel>.fromJson(
+      Map<String, dynamic>.from(response.data!),
       (data) =>
           LoginResponseModel.fromJson(Map<String, dynamic>.from(data as Map)),
     );

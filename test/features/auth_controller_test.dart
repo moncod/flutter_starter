@@ -21,6 +21,19 @@ void main() {
     expect(controller.currentUser.value?.email, user.email);
   });
 
+  test(
+    'Google login feeds the same authenticated presentation state',
+    () async {
+      final controller = AuthController(authRepository: _FakeAuthRepository());
+
+      final result = await controller.loginWithGoogle();
+
+      expect(result, isTrue);
+      expect(controller.isAuthenticated.value, isTrue);
+      expect(controller.currentUser.value?.email, 'john@example.com');
+    },
+  );
+
   test('Laravel validation errors are available by field', () async {
     final controller = AuthController(
       authRepository: _FakeAuthRepository(
@@ -102,6 +115,12 @@ class _FakeAuthRepository implements AuthRepository {
     if (loginError != null) throw loginError!;
     return const AuthSession(accessToken: 'token', user: _user);
   }
+
+  @override
+  Future<AuthSession> loginWithGoogle() => login(email: '', password: '');
+
+  @override
+  Future<AuthSession> loginWithApple() => login(email: '', password: '');
 
   @override
   Future<void> logout() async {

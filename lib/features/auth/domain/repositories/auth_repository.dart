@@ -3,6 +3,8 @@ import '../entities/user.dart';
 
 abstract interface class AuthRepository {
   Future<AuthSession> login({required String email, required String password});
+  Future<AuthSession> loginWithGoogle();
+  Future<AuthSession> loginWithApple();
   Future<User> fetchCurrentUser();
   Future<bool> hasStoredToken();
   Future<void> logout();

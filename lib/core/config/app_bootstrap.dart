@@ -1,5 +1,6 @@
 import '../../features/auth/data/datasources/auth_remote_data_source.dart';
 import '../../features/auth/data/repositories/auth_repository_impl.dart';
+import '../../features/auth/data/services/social_sign_in_service.dart';
 import '../../features/auth/presentation/controllers/auth_controller.dart';
 import '../network/api_client.dart';
 import '../storage/preferences_storage.dart';
@@ -17,6 +18,7 @@ abstract final class AppBootstrap {
     final authRepository = AuthRepositoryImpl(
       remoteDataSource: authRemoteDataSource,
       secureStorage: secureStorage,
+      socialSignInService: SocialSignInService(),
     );
     final authController = AuthController(authRepository: authRepository);
     return AppDependencies(

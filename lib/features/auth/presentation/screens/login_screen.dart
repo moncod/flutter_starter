@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:io';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -20,7 +21,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  var _rememberMe = false;
+  // var _rememberMe = false;
   String? _lastAlertedError;
 
   @override
@@ -36,6 +37,11 @@ class _LoginScreenState extends State<LoginScreen> {
       email: _emailController.text,
       password: _passwordController.text,
     );
+    if (mounted && isAuthenticated) context.go('/dashboard');
+  }
+
+  Future<void> _socialLogin(Future<bool> Function() login) async {
+    final isAuthenticated = await login();
     if (mounted && isAuthenticated) context.go('/dashboard');
   }
 
@@ -108,14 +114,14 @@ class _LoginScreenState extends State<LoginScreen> {
                           );
                         },
                       ),
-                      CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        value: _rememberMe,
-                        title: const Text('Remember me'),
-                        controlAffinity: ListTileControlAffinity.leading,
-                        onChanged: (value) =>
-                            setState(() => _rememberMe = value ?? false),
-                      ),
+                      // CheckboxListTile(
+                      //   contentPadding: EdgeInsets.zero,
+                      //   value: _rememberMe,
+                      //   title: const Text('Remember me'),
+                      //   controlAffinity: ListTileControlAffinity.leading,
+                      //   onChanged: (value) =>
+                      //       setState(() => _rememberMe = value ?? false),
+                      // ),
                       Observer(
                         builder: (_) {
                           final controller = context.read<AuthController>();
@@ -150,6 +156,45 @@ class _LoginScreenState extends State<LoginScreen> {
                       TextButton(
                         onPressed: () => context.go('/forgot-password'),
                         child: const Text('Forgot Password?'),
+                      ),
+                      const SizedBox(height: 16),
+                      const Row(
+                        children: [
+                          Expanded(child: Divider()),
+                          Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 12),
+                            child: Text('OR'),
+                          ),
+                          Expanded(child: Divider()),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Observer(
+                        builder: (_) {
+                          final controller = context.read<AuthController>();
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              AppButton(
+                                label: 'Continue with Google',
+                                style: AppButtonStyle.secondary,
+                                onPressed: () =>
+                                    _socialLogin(controller.loginWithGoogle),
+                                isLoading: controller.isLoading.value,
+                              ),
+                              if (Platform.isIOS || Platform.isMacOS) ...[
+                                const SizedBox(height: 12),
+                                AppButton(
+                                  label: 'Continue with Apple',
+                                  style: AppButtonStyle.secondary,
+                                  onPressed: () =>
+                                      _socialLogin(controller.loginWithApple),
+                                  isLoading: controller.isLoading.value,
+                                ),
+                              ],
+                            ],
+                          );
+                        },
                       ),
                     ],
                   ),

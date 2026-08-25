@@ -40,5 +40,11 @@ class _TestAuthRepository implements AuthRepository {
   );
 
   @override
+  Future<AuthSession> loginWithGoogle() => login(email: '', password: '');
+
+  @override
+  Future<AuthSession> loginWithApple() => login(email: '', password: '');
+
+  @override
   Future<void> logout() async {}
 }
