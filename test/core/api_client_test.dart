@@ -52,4 +52,52 @@ void main() {
       expect(mapped.fieldErrors['email'], ['The email field is required.']);
     },
   );
+
+  test('maps rate limiting to a safe application error', () {
+    final client = ApiClient(
+      config: const AppConfig(
+        environment: AppEnvironment.development,
+        appName: 'Flutter Starter',
+        apiBaseUrl: 'https://api.example.test',
+      ),
+      secureStorage: SecureStorage(),
+    );
+    final options = RequestOptions(path: '/auth/reset-password');
+
+    final mapped = client.mapError(
+      DioException(
+        requestOptions: options,
+        response: Response(
+          requestOptions: options,
+          statusCode: 429,
+          data: {'message': 'Too many requests.', 'errors': {}},
+        ),
+        type: DioExceptionType.badResponse,
+      ),
+    );
+
+    expect(mapped.type.name, 'rateLimited');
+    expect(mapped.message, 'Too many requests.');
+  });
+
+  test('maps connection failures without exposing Dio details', () {
+    final client = ApiClient(
+      config: const AppConfig(
+        environment: AppEnvironment.development,
+        appName: 'Flutter Starter',
+        apiBaseUrl: 'https://api.example.test',
+      ),
+      secureStorage: SecureStorage(),
+    );
+
+    final mapped = client.mapError(
+      DioException(
+        requestOptions: RequestOptions(path: '/auth/reset-password'),
+        type: DioExceptionType.connectionError,
+      ),
+    );
+
+    expect(mapped.type.name, 'network');
+    expect(mapped.message, 'Unable to reach the server.');
+  });
 }

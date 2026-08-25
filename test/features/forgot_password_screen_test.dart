@@ -68,6 +68,14 @@ class _FakeAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<String> resetPassword({
+    required String token,
+    required String email,
+    required String password,
+    required String passwordConfirmation,
+  }) => throw UnimplementedError();
+
+  @override
   Future<User> fetchCurrentUser() => throw UnimplementedError();
   @override
   Future<bool> hasStoredToken() async => false;

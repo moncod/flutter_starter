@@ -28,6 +28,14 @@ class _TestAuthRepository implements AuthRepository {
       'If an account exists for that email, a password reset link has been sent.';
 
   @override
+  Future<String> resetPassword({
+    required String token,
+    required String email,
+    required String password,
+    required String passwordConfirmation,
+  }) async => 'Password reset successfully.';
+
+  @override
   Future<User> fetchCurrentUser() async =>
       const User(id: 1, name: 'John Doe', email: 'john@example.com');
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 class AppPasswordField extends StatefulWidget {
   const AppPasswordField({
+    this.label = 'Password',
     this.controller,
     this.validator,
     this.errorText,
@@ -9,6 +10,7 @@ class AppPasswordField extends StatefulWidget {
   });
 
   final TextEditingController? controller;
+  final String label;
   final String? Function(String?)? validator;
   final String? errorText;
 
@@ -26,7 +28,7 @@ class _AppPasswordFieldState extends State<AppPasswordField> {
     validator: widget.validator,
     autofillHints: const [AutofillHints.password],
     decoration: InputDecoration(
-      labelText: 'Password',
+      labelText: widget.label,
       prefixIcon: const Icon(Icons.lock_outline),
       suffixIcon: IconButton(
         tooltip: _obscureText ? 'Show password' : 'Hide password',

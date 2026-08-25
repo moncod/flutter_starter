@@ -4,6 +4,7 @@ import '../../domain/repositories/auth_repository.dart';
 import '../../../../core/storage/secure_storage.dart';
 import '../datasources/auth_remote_data_source.dart';
 import '../models/login_request_model.dart';
+import '../models/reset_password_request_model.dart';
 import '../services/social_sign_in_service.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
@@ -37,6 +38,21 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<String> forgotPassword({required String email}) =>
       _remoteDataSource.forgotPassword(email);
+
+  @override
+  Future<String> resetPassword({
+    required String token,
+    required String email,
+    required String password,
+    required String passwordConfirmation,
+  }) => _remoteDataSource.resetPassword(
+    ResetPasswordRequestModel(
+      token: token,
+      email: email,
+      password: password,
+      passwordConfirmation: passwordConfirmation,
+    ),
+  );
 
   @override
   Future<AuthSession> loginWithGoogle() async =>

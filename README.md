@@ -16,7 +16,30 @@ lib/
   shared/        # reusable, feature-neutral code
 ```
 
-The root route is a splash screen that restores the local session before directing to `/login` or `/dashboard`. Routes for `/forgot-password`, `/profile`, `/settings`, and `/notifications` are also included. `AppRouter` accepts an `AuthController`, so an authentication redirect can be added without restructuring routes.
+The root route is a splash screen that restores the local session before directing to `/login` or `/dashboard`. Routes for `/forgot-password`, `/reset-password`, `/profile`, `/settings`, and `/notifications` are also included. `AppRouter` accepts an `AuthController`, so an authentication redirect can be added without restructuring routes.
+
+## Password reset deep links
+
+Android and iOS register the `flutterstarter` custom scheme. Flutter's built-in
+deep-link handling forwards both initial and subsequent links to `go_router`, so
+no additional link package is required.
+
+```text
+Forgot Password -> Laravel email -> Flutter deep link -> Reset Password
+-> Laravel reset API -> Login
+```
+
+Configure Laravel with `PASSWORD_RESET_URL=flutterstarter://app/reset-password`.
+A local test URL looks like:
+
+```text
+flutterstarter://app/reset-password?token=TOKEN&email=user%2Btest%40example.com
+```
+
+Open it on Android with `adb shell am start -a android.intent.action.VIEW -d
+'<url>'` or on iOS Simulator with `xcrun simctl openurl booted '<url>'`.
+Production deployments should migrate to verified Android App Links and iOS
+Universal Links, then set `PASSWORD_RESET_URL` to the corresponding HTTPS URL.
 
 ## UI foundation
 
