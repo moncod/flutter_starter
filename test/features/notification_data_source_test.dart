@@ -34,8 +34,12 @@ void main() {
     expect(page.currentPage, 2);
     expect(page.lastPage, 3);
     expect(page.total, 21);
-    expect(page.items.single.title, 'Security update');
-    expect(page.items.single.isRead, isFalse);
+    expect(page.items.map((item) => item.type), [
+      'new_login',
+      'password_changed',
+    ]);
+    expect(page.items.first.title, 'New Login');
+    expect(page.items.first.isRead, isFalse);
 
     expect(await source.getUnreadCount(), 4);
   });
@@ -102,13 +106,23 @@ class _NotificationAdapter implements HttpClientAdapter {
         'data': [
           {
             'id': 'notification-1',
-            'type': 'security',
-            'title': 'Security update',
-            'body': 'Your account changed.',
+            'type': 'new_login',
+            'title': 'New Login',
+            'body': 'A new login to your account was detected.',
             'data': {'route': '/notifications'},
             'is_read': false,
             'read_at': null,
             'created_at': '2026-08-25T00:00:00Z',
+          },
+          {
+            'id': 'notification-2',
+            'type': 'password_changed',
+            'title': 'Password Changed',
+            'body': 'Your account password was changed successfully.',
+            'data': {'route': '/notifications'},
+            'is_read': false,
+            'read_at': null,
+            'created_at': '2026-08-25T00:01:00Z',
           },
         ],
         'meta': {

@@ -39,6 +39,50 @@ void main() {
     await tester.pump();
     expect(repository.markedAll, isTrue);
   });
+
+  testWidgets('renders both security event types through the generic UI', (
+    tester,
+  ) async {
+    final repository = _UiRepository([
+      AppNotification(
+        id: 'login',
+        type: 'new_login',
+        title: 'New Login',
+        body: 'A new login to your account was detected.',
+        data: const {'route': '/notifications', 'event': 'new_login'},
+        isRead: false,
+        createdAt: DateTime.now(),
+      ),
+      AppNotification(
+        id: 'password',
+        type: 'password_changed',
+        title: 'Password Changed',
+        body: 'Your account password was changed successfully.',
+        data: const {'route': '/notifications', 'event': 'password_changed'},
+        isRead: false,
+        createdAt: DateTime.now(),
+      ),
+    ]);
+
+    await tester.pumpWidget(_subject(repository));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('New Login'), findsOneWidget);
+    expect(
+      find.text('A new login to your account was detected.\nJust now'),
+      findsOneWidget,
+    );
+    expect(find.text('Password Changed'), findsOneWidget);
+    expect(
+      find.text('Your account password was changed successfully.\nJust now'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('New Login'));
+    await tester.pump();
+    expect(repository.marked, 'login');
+  });
 }
 
 Widget _subject(NotificationRepository repository) => ChangeNotifierProvider(
