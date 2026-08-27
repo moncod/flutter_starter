@@ -115,6 +115,7 @@ class _UiRepository implements NotificationRepository {
     items: items,
     currentPage: 1,
     lastPage: 1,
+    perPage: 20,
     total: items.length,
   );
   @override

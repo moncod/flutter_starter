@@ -33,6 +33,7 @@ void main() {
     final page = await source.getNotifications(page: 2, perPage: 10);
     expect(page.currentPage, 2);
     expect(page.lastPage, 3);
+    expect(page.perPage, 10);
     expect(page.total, 21);
     expect(page.items.map((item) => item.type), [
       'new_login',

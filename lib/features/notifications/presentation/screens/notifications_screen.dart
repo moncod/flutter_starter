@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../shared/widgets/app_empty.dart';
@@ -34,6 +35,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
+  void _goBack() {
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    } else {
+      context.go('/dashboard');
+    }
+  }
+
   @override
   void dispose() {
     _scrollController.dispose();
@@ -43,70 +53,91 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = context.read<NotificationController>();
-    return AppScaffold(
-      appBar: AppBar(
-        title: const Text('Notifications'),
-        actions: [
-          Observer(
-            builder: (_) => TextButton(
-              onPressed: controller.unreadCount.value > 0
-                  ? controller.markAllAsRead
-                  : null,
-              child: const Text('Mark all read'),
+    final canPop = Navigator.of(context).canPop();
+    return PopScope(
+      canPop: canPop,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) context.go('/dashboard');
+      },
+      child: AppScaffold(
+        appBar: AppBar(
+          leading: BackButton(onPressed: _goBack),
+          title: const Text('Notifications'),
+          actions: [
+            Observer(
+              builder: (_) => TextButton(
+                onPressed: controller.unreadCount.value > 0
+                    ? controller.markAllAsRead
+                    : null,
+                child: const Text('Mark all read'),
+              ),
             ),
-          ),
-        ],
-      ),
-      body: Observer(
-        builder: (_) {
-          if (controller.isLoading.value && controller.notifications.isEmpty) {
-            return const AppLoading(message: 'Loading notifications...');
-          }
-          if (controller.errorMessage.value != null &&
-              controller.notifications.isEmpty) {
-            return widgets.AppError(
-              message: controller.errorMessage.value!,
-              onRetry: () => controller.loadNotifications(refresh: true),
-            );
-          }
-          if (controller.notifications.isEmpty) {
+          ],
+        ),
+        body: Observer(
+          builder: (_) {
+            if (controller.isLoading.value &&
+                controller.notifications.isEmpty) {
+              return const AppLoading(message: 'Loading notifications...');
+            }
+            if (controller.errorMessage.value != null &&
+                controller.notifications.isEmpty) {
+              return widgets.AppError(
+                message: controller.errorMessage.value!,
+                onRetry: () => controller.loadNotifications(refresh: true),
+              );
+            }
+            if (controller.notifications.isEmpty) {
+              return RefreshIndicator(
+                onRefresh: controller.refresh,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: const [
+                    SizedBox(
+                      height: 360,
+                      child: AppEmpty(message: 'No notifications yet.'),
+                    ),
+                  ],
+                ),
+              );
+            }
             return RefreshIndicator(
               onRefresh: controller.refresh,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: const [
-                  SizedBox(
-                    height: 360,
-                    child: AppEmpty(message: 'No notifications yet.'),
-                  ),
-                ],
+              child: ListView.separated(
+                controller: _scrollController,
+                itemCount:
+                    controller.notifications.length +
+                    (controller.isLoadingMore.value ||
+                            controller.paginationError.value != null
+                        ? 1
+                        : 0),
+                separatorBuilder: (_, _) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  if (index == controller.notifications.length) {
+                    final error = controller.paginationError.value;
+                    return Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Center(
+                        child: error == null
+                            ? const CircularProgressIndicator()
+                            : TextButton.icon(
+                                onPressed: controller.loadNotifications,
+                                icon: const Icon(Icons.refresh),
+                                label: const Text('Retry loading more'),
+                              ),
+                      ),
+                    );
+                  }
+                  final notification = controller.notifications[index];
+                  return _NotificationTile(
+                    notification: notification,
+                    onTap: () => controller.markAsRead(notification),
+                  );
+                },
               ),
             );
-          }
-          return RefreshIndicator(
-            onRefresh: controller.refresh,
-            child: ListView.separated(
-              controller: _scrollController,
-              itemCount:
-                  controller.notifications.length +
-                  (controller.isLoadingMore.value ? 1 : 0),
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (context, index) {
-                if (index == controller.notifications.length) {
-                  return const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Center(child: CircularProgressIndicator()),
-                  );
-                }
-                final notification = controller.notifications[index];
-                return _NotificationTile(
-                  notification: notification,
-                  onTap: () => controller.markAsRead(notification),
-                );
-              },
-            ),
-          );
-        },
+          },
+        ),
       ),
     );
   }

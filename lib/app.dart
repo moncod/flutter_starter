@@ -77,7 +77,7 @@ class _StarterAppState extends State<StarterApp> with WidgetsBindingObserver {
       _router.go('/login');
       return;
     }
-    _router.go(route);
+    _router.push(route);
   }
 
   void _onAuthenticationChanged() {

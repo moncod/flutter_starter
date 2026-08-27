@@ -14,10 +14,13 @@ class NotificationController extends ChangeNotifier {
   final Observable<bool> isLoading = Observable(false);
   final Observable<bool> isLoadingMore = Observable(false);
   final Observable<String?> errorMessage = Observable(null);
+  final Observable<String?> paginationError = Observable(null);
   int _currentPage = 0;
   int _lastPage = 1;
 
   bool get hasMore => _currentPage < _lastPage;
+  int get currentPage => _currentPage;
+  int get lastPage => _lastPage;
 
   Future<void> loadNotifications({bool refresh = false}) async {
     if (isLoading.value || isLoadingMore.value) return;
@@ -29,19 +32,39 @@ class NotificationController extends ChangeNotifier {
       } else {
         isLoadingMore.value = true;
       }
-      errorMessage.value = null;
+      if (nextPage == 1) {
+        errorMessage.value = null;
+        paginationError.value = null;
+      } else {
+        paginationError.value = null;
+      }
     });
     try {
       final page = await _repository.getNotifications(page: nextPage);
       runInAction(() {
-        if (nextPage == 1) notifications.clear();
-        notifications.addAll(page.items);
+        if (nextPage == 1) {
+          notifications
+            ..clear()
+            ..addAll(_uniqueById(page.items));
+        } else {
+          final existingIds = notifications.map((item) => item.id).toSet();
+          notifications.addAll(
+            page.items.where((item) => existingIds.add(item.id)),
+          );
+        }
         _currentPage = page.currentPage;
         _lastPage = page.lastPage;
+        paginationError.value = null;
       });
       await loadUnreadCount();
     } catch (error) {
-      runInAction(() => errorMessage.value = _message(error));
+      runInAction(() {
+        if (nextPage == 1) {
+          errorMessage.value = _message(error);
+        } else {
+          paginationError.value = _message(error);
+        }
+      });
     } finally {
       runInAction(() {
         isLoading.value = false;
@@ -116,6 +139,11 @@ class NotificationController extends ChangeNotifier {
 
   Future<void> onPushReceived() async {
     await Future.wait([refresh(), loadUnreadCount()]);
+  }
+
+  List<AppNotification> _uniqueById(Iterable<AppNotification> items) {
+    final ids = <String>{};
+    return items.where((item) => ids.add(item.id)).toList(growable: false);
   }
 
   String _message(Object error) => error is AppError

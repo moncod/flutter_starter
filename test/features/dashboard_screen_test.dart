@@ -36,8 +36,13 @@ class _NotificationRepository implements NotificationRepository {
   Future<NotificationPage> getNotifications({
     int page = 1,
     int perPage = 20,
-  }) async =>
-      const NotificationPage(items: [], currentPage: 1, lastPage: 1, total: 0);
+  }) async => const NotificationPage(
+    items: [],
+    currentPage: 1,
+    lastPage: 1,
+    perPage: 20,
+    total: 0,
+  );
   @override
   Future<int> getUnreadCount() async => 0;
   @override

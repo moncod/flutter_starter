@@ -27,7 +27,7 @@ class DashboardScreen extends StatelessWidget {
               label: Text(count > 99 ? '99+' : '$count'),
               child: IconButton(
                 tooltip: 'Notifications',
-                onPressed: () => context.go('/notifications'),
+                onPressed: () => context.push('/notifications'),
                 icon: const Icon(Icons.notifications_none),
               ),
             );

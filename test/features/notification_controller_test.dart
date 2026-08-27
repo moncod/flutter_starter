@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_starter/core/errors/app_error.dart';
 import 'package:flutter_starter/features/notifications/domain/entities/app_notification.dart';
@@ -15,12 +17,14 @@ void main() {
             items: [_notification('one')],
             currentPage: 1,
             lastPage: 2,
+            perPage: 20,
             total: 2,
           ),
           2: NotificationPage(
             items: [_notification('two')],
             currentPage: 2,
             lastPage: 2,
+            perPage: 20,
             total: 2,
           ),
         },
@@ -65,6 +69,7 @@ void main() {
           items: [_notification('one'), _notification('two')],
           currentPage: 1,
           lastPage: 1,
+          perPage: 20,
           total: 2,
         ),
       },
@@ -80,6 +85,125 @@ void main() {
     await controller.markAllAsRead();
     expect(controller.notifications.every((item) => item.isRead), isTrue);
     expect(controller.unreadCount.value, 0);
+  });
+
+  test(
+    'deduplicates overlapping pages and stops after the last page',
+    () async {
+      final repository = _FakeNotificationRepository(
+        pages: {
+          1: NotificationPage(
+            items: [_notification('one'), _notification('two')],
+            currentPage: 1,
+            lastPage: 2,
+            perPage: 20,
+            total: 3,
+          ),
+          2: NotificationPage(
+            items: [_notification('two'), _notification('three')],
+            currentPage: 2,
+            lastPage: 2,
+            perPage: 20,
+            total: 3,
+          ),
+        },
+      );
+      final controller = NotificationController(repository);
+
+      await controller.loadNotifications();
+      await controller.loadNotifications();
+      await controller.loadNotifications();
+
+      expect(controller.notifications.map((item) => item.id), [
+        'one',
+        'two',
+        'three',
+      ]);
+      expect(repository.requestedPages, [1, 2]);
+      expect(controller.hasMore, isFalse);
+    },
+  );
+
+  test(
+    'refresh replaces loaded pages with a deduplicated first page',
+    () async {
+      final repository = _FakeNotificationRepository(
+        pages: {
+          1: NotificationPage(
+            items: [_notification('new'), _notification('new')],
+            currentPage: 1,
+            lastPage: 1,
+            perPage: 20,
+            total: 1,
+          ),
+        },
+      );
+      final controller = NotificationController(repository);
+      controller.notifications.add(_notification('stale'));
+
+      await controller.refresh();
+
+      expect(controller.notifications.map((item) => item.id), ['new']);
+      expect(controller.currentPage, 1);
+    },
+  );
+
+  test('load-more failure preserves page one and allows retry', () async {
+    final repository = _FakeNotificationRepository(
+      pages: {
+        1: NotificationPage(
+          items: [_notification('one')],
+          currentPage: 1,
+          lastPage: 2,
+          perPage: 20,
+          total: 2,
+        ),
+      },
+      errorsByPage: {
+        2: const AppError(AppErrorType.network, 'Unable to reach the server.'),
+      },
+    );
+    final controller = NotificationController(repository);
+
+    await controller.loadNotifications();
+    await controller.loadNotifications();
+
+    expect(controller.notifications.single.id, 'one');
+    expect(controller.errorMessage.value, isNull);
+    expect(controller.paginationError.value, 'Unable to reach the server.');
+    expect(controller.hasMore, isTrue);
+  });
+
+  test('duplicate load-more calls share the in-flight request guard', () async {
+    final pageTwo = Completer<NotificationPage>();
+    final repository = _FakeNotificationRepository(
+      pages: {
+        1: NotificationPage(
+          items: [_notification('one')],
+          currentPage: 1,
+          lastPage: 2,
+          perPage: 20,
+          total: 2,
+        ),
+      },
+      pendingPages: {2: pageTwo},
+    );
+    final controller = NotificationController(repository);
+    await controller.loadNotifications();
+
+    final first = controller.loadNotifications();
+    await controller.loadNotifications();
+    expect(repository.requestedPages, [1, 2]);
+    pageTwo.complete(
+      NotificationPage(
+        items: [_notification('two')],
+        currentPage: 2,
+        lastPage: 2,
+        perPage: 20,
+        total: 2,
+      ),
+    );
+    await first;
   });
 }
 
@@ -99,22 +223,31 @@ class _FakeNotificationRepository implements NotificationRepository {
     this.pages = const {},
     this.unread = 0,
     this.error,
+    this.errorsByPage = const {},
+    this.pendingPages = const {},
   });
   final Map<int, NotificationPage> pages;
   final int unread;
   final Object? error;
+  final Map<int, Object> errorsByPage;
+  final Map<int, Completer<NotificationPage>> pendingPages;
+  final List<int> requestedPages = [];
 
   @override
   Future<NotificationPage> getNotifications({
     int page = 1,
     int perPage = 20,
   }) async {
+    requestedPages.add(page);
     if (error != null) throw error!;
+    if (errorsByPage[page] case final pageError?) throw pageError;
+    if (pendingPages[page] case final pending?) return pending.future;
     return pages[page] ??
         const NotificationPage(
           items: [],
           currentPage: 1,
           lastPage: 1,
+          perPage: 20,
           total: 0,
         );
   }

@@ -48,6 +48,7 @@ class NotificationRemoteDataSourceImpl implements NotificationRemoteDataSource {
       items: data,
       currentPage: meta['current_page'] as int? ?? page,
       lastPage: meta['last_page'] as int? ?? page,
+      perPage: meta['per_page'] as int? ?? perPage,
       total: meta['total'] as int? ?? data.length,
     );
   });
